@@ -402,3 +402,112 @@ automatizar.
 ## Licença
 
 MIT, em `LICENSE`.
+
+## REXX — a linguagem de script do mainframe
+
+[`rexx/juros.rexx`](rexx/juros.rexx) — **idêntico ao COBOL, byte a byte.**
+
+REXX está aqui porque é o que se encontra **ao lado** do COBOL: é o que
+orquestra o JCL, o que faz o relatório rápido, o que alguém escreveu em 1992 e
+ninguém ousa tocar. E porque tem a propriedade que este projeto mede —
+**aritmética decimal de precisão arbitrária, nativa**, sem biblioteca.
+
+### O que uma sonda respondeu antes da primeira linha
+
+| | REXX | consequência |
+|---|---|---|
+| `NUMERIC DIGITS` padrão | **9** | `9999999999.99 + 0.01` → `1.00000000E+10` |
+| `FORMAT(0.005,,2)` | `0.01` | **igual ao `ROUNDED` do COBOL** |
+| `FORMAT(0.025,,2)` | `0.03` | meio-par daria `0.02` |
+| `rexx arq.rexx` | *Program was not found* | o Regina não procura no diretório atual |
+
+O segundo ponto merece ser dito com clareza, porque é uma **vantagem sobre o
+C#**: o C# arredonda meio-para-o-par por padrão e precisa de
+`MidpointRounding.AwayFromZero` explícito para bater com o COBOL. **Em REXX o
+padrão já é o do COBOL.** Não é sorte — as duas linguagens vêm do mesmo mundo
+e do mesmo problema.
+
+### A prova de mutação do `numeric digits 25`
+
+O arquivo declara `numeric digits 25` na primeira linha executável. Isso é uma
+**afirmação**, e afirmação não é prova.
+
+A suíte gera a mesma implementação com o padrão de 9 e **exige que ela
+falhe**:
+
+```
+ok    REXX com NUMERIC DIGITS 25: IDÊNTICO ao COBOL, byte a byte
+ok    o REXX com DIGITS 9 (padrão) falha: o `numeric digits 25` é necessário
+ok    a falha do DIGITS 9 diz o motivo: valor nao numerico apos formatar: 1E+12
+ok    o REXX não deixou arquivo de lixo no diretório
+```
+
+**E a primeira versão dessa prova não funcionou**, pelo motivo mais instrutivo
+possível: a implementação com `DIGITS 9` saía com código 1 e **nenhuma
+mensagem**. Duas armadilhas do REXX, juntas:
+
+1. **`call lineout 'STDERR', msg` não escreve no stderr.** O Regina trata
+   `STDERR` como nome de arquivo comum e **cria um arquivo chamado `STDERR`**
+   no diretório. O nome certo é o pseudo-fluxo `<stderr>`.
+
+2. **`PROCEDURE` sem `EXPOSE` esconde todas as variáveis do chamador** — e uma
+   variável não definida em REXX **vale o próprio nome em maiúsculas**. Então
+   `call lineout ERRO, msg` dentro de um `procedure` sem `expose ERRO`
+   escreveu num arquivo chamado `ERRO`.
+
+Dois arquivos de lixo apareceram neste diretório antes de isso ser notado. A
+lição é a mesma das duas: **em REXX, escrever no lugar errado é
+indistinguível de escrever no lugar certo**, até alguém olhar o diretório — e
+por isso a suíte agora tem um passo que falha se `STDERR` ou `ERRO` existirem.
+
+## A conta 00000015, e o defeito que ela achou no Object Pascal
+
+O `FORMATO.md` declara o saldo como `9(10)V99` — até 9.999.999.999,99. As 14
+contas do conjunto **não passavam de 900.000,00**, que são oito dígitos
+significativos. *O limite que o próprio formato declara nunca tinha sido
+exercitado.*
+
+A conta `00000015` tem saldo `9876543210,99` — **doze** dígitos
+significativos, taxa de 1 ponto-base e tipo `P`. Os dois últimos são
+deliberados: com uma taxa comum os juros estourariam o campo `S9(7)V99`, e o
+caso mediria transbordo de relatório em vez de precisão de tipo. **Dois
+defeitos no mesmo registro não provam nenhum dos dois.**
+
+### O que ela achou
+
+O projeto afirma, e testa, que *"o Double do Pascal e o do C# erram
+identicamente: o defeito é do tipo, não de quem o usa"*. Com a conta nova,
+**os dois passaram a divergir entre si**:
+
+```
+C#     00000015+987654321099+...
+Pascal 00000015+987654348800+...
+```
+
+`9876543488,00` é `9876543210,99` arredondado a **float32**. O caminho
+`double` do Pascal estava calculando em **Single** — e isso é o trapaça que
+este projeto **já documentava**: o FPC avalia literal real em Single, e há até
+uma sonda (`pascal/sonda_precisao.pas`) que mede isso.
+
+A correção anterior tinha criado três constantes tipadas — `DIVISOR_TAXA`,
+`DIVISOR_MES`, `DIVISOR_MIL` — e **deixado passar uma quarta divisão**, o
+`/ 100.0` da leitura do saldo. Corrigida com `DIVISOR_CENT`.
+
+### E o teste que deveria ter pego isso também estava errado
+
+Ele procurava a **string exata** `Taxa / 10000.0`:
+
+```python
+if 'Taxa / 10000.0' in codigo:
+    problemas.append('divisor LITERAL no codigo: o FPC avalia em Single')
+```
+
+Isso é a **memória de um defeito**, não uma regra — e um teste que procura a
+string de um bug conhecido não protege contra o próximo. Agora ele procura o
+**padrão**, qualquer literal real usado como divisor, e o passo foi verificado
+por mutação: reintroduzindo o `/ 100.0`, ele falha nomeando o divisor.
+
+O limite da checagem está escrito ao lado dela em vez de escondido: ela pega
+literal como **divisor**, não como parcela ou fator, porque distinguir esses
+exigiria saber o tipo do outro operando — um analisador de verdade, não uma
+varredura de texto. O divisor é o caso que já mordeu **duas vezes**.

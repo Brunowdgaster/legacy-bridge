@@ -73,7 +73,7 @@ else
 fi
 
 n_contas=$(wc -l < dados/contas.dat)
-if [ "$n_contas" -ge 14 ]; then
+if [ "$n_contas" -ge 15 ]; then
     passa "$n_contas contas, com os casos de borda do FORMATO.md"
 else
     falha "só $n_contas contas: os casos de borda sumiram"
@@ -286,8 +286,29 @@ codigo = ''.join(fora)
 problemas = []
 if 'DIVISOR_TAXA: Double' not in codigo:
     problemas.append('a constante DIVISOR_TAXA com tipo Double nao esta no codigo')
-if 'Taxa / 10000.0' in codigo:
-    problemas.append('divisor LITERAL no codigo: o FPC avalia em Single')
+
+# REGRA, e nao memoria de um defeito.
+#
+# A versao anterior deste teste procurava a string exata `Taxa / 10000.0`.
+# Ela passou enquanto um SEGUNDO divisor literal -- o `/ 100.0` da leitura do
+# saldo -- continuava no codigo, fazendo a divisao em Single. O defeito so
+# apareceu quando a conta 00000015 (doze digitos significativos) entrou no
+# conjunto: o saldo 9876543210,99 saia como 9876543488,00, que e esse valor
+# em float32.
+#
+# Um teste que procura a string de um bug conhecido nao protege contra o
+# proximo. Este procura o PADRAO: qualquer literal real usado como divisor.
+import re
+for m in re.finditer(r'/\s*(\d+\.\d+)', codigo):
+    problemas.append(
+        'divisor LITERAL `/ %s`: o FPC avalia em Single. Declare uma '
+        'constante com tipo Double.' % m.group(1))
+
+# O limite desta checagem, dito em vez de escondido: ela so pega literal como
+# DIVISOR. Um literal real somado ou multiplicado tambem pode cair em Single,
+# e distinguir isso exigiria saber o tipo do outro operando -- o que pede um
+# analisador de verdade, nao uma varredura de texto. O divisor e o caso que
+# ja mordeu DUAS vezes neste arquivo, e e o que esta coberto.
 
 for p in problemas:
     print('        ' + p, file=sys.stderr)
@@ -351,6 +372,67 @@ if [ -s saida/cobol.dat ]; then
 fi
 
 # ---------------------------------------------------------------------------
+secao 'rexx/ — a linguagem de script do mainframe, e o decimal que ela traz de berço'
+
+if ! tem rexx; then
+    pula 'rexx ausente: sudo apt-get install regina-rexx'
+elif [ ! -s saida/cobol.dat ]; then
+    pula 'sem o relatório do COBOL não há o que comparar'
+else
+    # `./` é obrigatório: o Regina NÃO procura o programa no diretório
+    # corrente. `rexx rexx/juros.rexx` responde "Program was not found".
+    if rexx ./rexx/juros.rexx dados/contas.dat saida/rexx.dat >/dev/null 2>&1; then
+        if cmp -s saida/cobol.dat saida/rexx.dat; then
+            passa 'REXX com NUMERIC DIGITS 25: IDÊNTICO ao COBOL, byte a byte'
+        else
+            falha 'REXX divergiu do COBOL'
+            diff saida/cobol.dat saida/rexx.dat | head -6 | sed 's/^/        /'
+        fi
+    else
+        falha 'o REXX não executou'
+    fi
+
+    # A PROVA DE MUTACAO do digits.
+    #
+    # O arquivo declara `numeric digits 25` na primeira linha executável, e a
+    # justificativa é que o padrão de 9 não basta para um saldo de 12 dígitos
+    # significativos. Isso é uma AFIRMAÇÃO, e afirmação não é prova.
+    #
+    # Este passo gera a mesma implementação com o padrão e EXIGE que ela
+    # falhe. Se um dia ela passar, ou o conjunto de dados perdeu a conta
+    # 00000015, ou o REXX mudou — e nos dois casos o comentário virou
+    # mentira.
+    d9="${TMPDIR:-/tmp}/juros_digits9.rexx"
+    sed 's/^numeric digits 25/numeric digits 9/' rexx/juros.rexx > "$d9"
+    rexx "$d9" dados/contas.dat "${TMPDIR:-/tmp}/rexx_d9.dat" >/dev/null 2>&1
+    if cmp -s saida/cobol.dat "${TMPDIR:-/tmp}/rexx_d9.dat"; then
+        falha 'o REXX com DIGITS 9 (padrão) NÃO divergiu — o digits 25 não está provado'
+    else
+        passa 'o REXX com DIGITS 9 (padrão) falha: o `numeric digits 25` é necessário'
+    fi
+
+    # E que a falha seja AUDÍVEL. A primeira versão deste arquivo escrevia os
+    # erros com `lineout 'STDERR'`, que no Regina cria um ARQUIVO chamado
+    # STDERR — saída 1 e nenhuma mensagem.
+    msg=$(rexx "$d9" dados/contas.dat "${TMPDIR:-/tmp}/rexx_d9.dat" 2>&1 >/dev/null | head -1)
+    if [ -n "$msg" ]; then
+        passa "a falha do DIGITS 9 diz o motivo: ${msg}"
+    else
+        falha 'o REXX falhou em silêncio — a mensagem não chegou ao stderr'
+    fi
+
+    # E que não tenha deixado lixo. `lineout` num nome que não é pseudo-fluxo
+    # cria o arquivo sem avisar, e `PROCEDURE` sem `EXPOSE` transforma uma
+    # variável não exposta no próprio nome — foi assim que apareceram um
+    # `STDERR` e um `ERRO` neste diretório.
+    if [ -e STDERR ] || [ -e ERRO ]; then
+        falha 'o REXX deixou arquivo de lixo (STDERR ou ERRO) no diretório'
+        rm -f STDERR ERRO
+    else
+        passa 'o REXX não deixou arquivo de lixo no diretório'
+    fi
+fi
+
 secao 'sql/ — NUMERIC exato, e o motor que não o tem'
 
 if ! tem psql; then

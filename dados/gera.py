@@ -46,6 +46,30 @@ CONTAS = [
     # centavo perdido passa despercebido.
     (13, Decimal('1400.00'), 3, 'P', 'double PERDE um centavo (0,035 exato)'),
     (14, Decimal('840.00'), 5, 'P', 'double perde um centavo, outra taxa'),
+
+    # O TOPO DA FAIXA QUE O FORMATO DECLARA.
+    #
+    # O layout diz `9(10)V99` -- ate 9.999.999.999,99 -- e nenhuma das 14
+    # contas acima passa de 900.000,00, que sao OITO digitos significativos.
+    # O limite declarado nunca tinha sido exercitado por ninguem.
+    #
+    # Esta conta tem DOZE digitos significativos, e com ela:
+    #
+    #   * o REXX com o `numeric digits 9` PADRAO quebra, e diz
+    #     `valor nao numerico apos formatar: 1E+12` -- a precisao estoura e
+    #     o valor vira notacao exponencial. E a prova de que o
+    #     `numeric digits 25` do porte e necessidade, e nao precaucao;
+    #   * o `decimal` do C#, o `Currency` do Object Pascal, o `NUMERIC` do
+    #     PostgreSQL e o proprio COBOL continuam exatos -- o que tambem
+    #     precisava ser MEDIDO, e nao suposto.
+    #
+    # A taxa e 1 ponto-base (0,01%) e o tipo e P de proposito: os campos de
+    # saida tem limite proprio, `S9(7)V99` para os juros e `S9(10)V99` para
+    # o novo saldo. Com uma taxa comum os juros estourariam SEU campo, e o
+    # caso mediria transbordo de relatorio em vez de precisao de tipo --
+    # dois defeitos no mesmo registro nao provam nenhum dos dois.
+    (15, Decimal('9876543210.99'), 1, 'P',
+     'topo da faixa 9(10)V99: 12 digitos significativos'),
 ]
 
 

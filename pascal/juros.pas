@@ -91,6 +91,13 @@ const
   DIVISOR_TAXA: Double = 10000.0;
   DIVISOR_MES: Double = 12.0;
   DIVISOR_MIL: Double = 1000.0;
+  { Acrescentado depois: a conta 00000015 (topo da faixa 9(10)V99, doze
+    digitos significativos) mostrou que faltava ESTE. O `/ 100.0` em
+    `ProcessaD` usava literal, entao a divisao acontecia em Single, e o
+    saldo 9876543210,99 virava 9876543488,00 -- erro de Single, nao de
+    Double. O caminho `double` existe para divergir do COBOL, mas tem de
+    divergir COMO DOUBLE: com Single ele media outra coisa. }
+  DIVISOR_CENT: Double = 100.0;
   FAIXA_CORRENTE: Currency = 1000.00;
   TARIFA_ALTA: Currency = 15.00;
   TARIFA_BAIXA: Currency = 5.00;
@@ -258,7 +265,7 @@ begin
 
   Numero := Copy(Linha, 1, 8);
   Sinal := Linha[9];
-  Saldo := StrToInt64(Copy(Linha, 10, 12)) / 100.0;
+  Saldo := StrToInt64(Copy(Linha, 10, 12)) / DIVISOR_CENT;
   if Sinal = '-' then
     Saldo := -Saldo;
   Taxa := StrToInt(Copy(Linha, 22, 4));
