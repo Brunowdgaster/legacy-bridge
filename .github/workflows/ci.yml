@@ -8,7 +8,7 @@ on:
 
 jobs:
   migracao:
-    name: migracao (COBOL, C#, VB.NET, Object Pascal, SQL)
+    name: migracao (COBOL, C#, VB.NET, Object Pascal, REXX, SQL)
     runs-on: ubuntu-latest
 
     steps:
@@ -25,6 +25,17 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+
+      - name: Regina REXX (a linguagem de script do mainframe)
+        run: |
+          sudo apt-get install -y -qq regina-rexx
+          # Falha ALTO se nao instalou. E a versao importa: a suite roda uma
+          # PROVA DE MUTACAO que gera a mesma implementacao com o
+          # `numeric digits` padrao e EXIGE que ela falhe. Se um dia o padrao
+          # do Regina deixar de ser 9, a prova para de provar -- e e melhor
+          # ver a versao aqui do que descobrir isso por um teste que passou
+          # pelo motivo errado.
+          rexx -v 2>&1 | head -2
 
       - name: Free Pascal (o cliente desktop)
         run: |
