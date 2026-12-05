@@ -1,0 +1,35 @@
+/* arred_par.bc -- meio-para-o-PAR, o padrao do C#.
+ *
+ * ALVO DE DETECCAO, nao implementacao alternativa.
+ *
+ * Esta e a variante sutil, e a que importa de verdade: ela acerta TODAS as
+ * contas em que a fracao nao e exatamente meio, e erra SO no empate. Um
+ * conjunto de dados sem caso de empate nao notaria a diferenca -- e e por
+ * isso que o FORMATO.md declara a conta 00000003 como o caso de juros que
+ * caem em exatamente meio centavo.
+ *
+ * E o `MidpointRounding.ToEven` do .NET, que e o padrao de `Math.Round` e o
+ * motivo pelo qual a migracao de COBOL para C# exige `AwayFromZero`
+ * explicito.
+ */
+define arred(x) {
+    auto s, sg, i, f, r
+    sg = 1
+    if (x < 0) { sg = -1; x = -x }
+    s = scale
+    scale = 0
+    i = x / 1
+    scale = s
+    f = x - i
+    if (f > 0.5) {
+        r = i + 1
+    } else if (f < 0.5) {
+        r = i
+    } else {
+        /* empate: vai para o par */
+        scale = 0
+        if (i % 2 == 0) r = i else r = i + 1
+        scale = s
+    }
+    return (sg * r)
+}

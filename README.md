@@ -333,6 +333,67 @@ A forma portátil é a verbosa: concatenar zeros e recortar com `SUBSTR` e
 dois motores é bem menor do que parece, e a parte que não roda só aparece
 quando se testa nos dois.**
 
+## `bc`: o único em que a regra de arredondamento é código visível
+
+O `bc` entra como o **quinto modelo aritmético** do projeto — e o que o torna
+valioso aqui não é a precisão arbitrária, é a **ausência**.
+
+Não há `round()`. Não há modo de arredondamento. Não há padrão da linguagem
+para herdar sem perceber. A divisão trunca em direção a zero — medido, `-7/2`
+dá `-3` — e é tudo.
+
+| linguagem | o que ela traz de berço |
+|---|---|
+| **COBOL** | `ROUNDED` = meio para **longe de zero** |
+| **C#** | `Math.Round` = meio para o **par** |
+| **`bc`** | **nada** — a regra são sete linhas que alguém escreveu |
+
+Por isso a definição vive num arquivo próprio,
+[`bc/arred.bc`](bc/arred.bc), e a suíte a **troca** para provar que está sendo
+exercida:
+
+```
+ok    bc == COBOL, byte a byte
+ok    truncar em vez de arredondar quebra 6 contas
+ok    meio-para-o-PAR (o padrao do C#) erra SO na conta 00000003
+```
+
+A segunda linha e a terceira respondem perguntas **diferentes**, e é por isso
+que existem as duas:
+
+- **truncar** é o erro mais fácil de cometer em `bc`, porque a divisão já
+  trunca e *parece* arredondar. Quebra **6 contas** — qualquer fração a partir
+  de meio;
+- **meio-para-o-par** é a mutação sutil: acerta tudo em que a fração não é
+  exatamente meio, e erra **só no empate**. Os juros caem de `0,01` para
+  `0,00` porque zero é par.
+
+Essa última é literalmente a migração COBOL → .NET quebrando. **Um conjunto de
+dados sem caso de empate não notaria** — que é exatamente como o defeito chega
+à produção.
+
+### A primeira versão dessa prova provou a afirmação errada
+
+Escrevi o passo mutando a truncagem e afirmando que ele quebraria a conta
+`00000003`, *o empate*. A suíte respondeu que quebrou a `00000001`.
+
+Truncar difere de arredondar em **qualquer** fração ≥ meio, não só no empate.
+A mutação estava certa; a explicação que eu pendurei nela, não — e o empate
+exige a outra mutação, a do meio-para-o-par.
+
+> A guarda pegou porque eu havia afirmado **qual** conta deveria quebrar, em
+> vez de só exigir que alguma quebrasse. Uma asserção vaga teria passado verde
+> com a explicação errada dentro.
+
+### E o `bc` não tem string — o shell recorta, o `bc` calcula
+
+`x = "abc"` responde `syntax error`. O `bc` não sabe recortar um registro de
+largura fixa, e nunca soube: ele é a calculadora que o shell **chama**.
+
+Dividir assim é como o `bc` aparece em scripts de produção há quarenta anos.
+Fingir que ele faz o trabalho todo exigiria contorções que nenhum script real
+teria, e mediria a minha criatividade em vez da aritmética dele.
+
 ## Os casos de borda, e por que cada um existe
 
 | conta | o que ela fixa |

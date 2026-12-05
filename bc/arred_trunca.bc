@@ -1,0 +1,17 @@
+/* arred_trunca.bc -- o que sai se a pessoa simplesmente DIVIDIR.
+ *
+ * ALVO DE DETECCAO, nao implementacao alternativa.
+ *
+ * E o erro mais facil de cometer em bc: a divisao ja trunca, entao nao fazer
+ * nada PARECE arredondar. A suite exige que isto divirja do COBOL -- e ele
+ * diverge em muitas contas, nao numa so, porque truncar difere de arredondar
+ * em qualquer fracao a partir de meio.
+ */
+define arred(x) {
+    auto s, r
+    s = scale
+    scale = 0
+    r = x / 1
+    scale = s
+    return (r)
+}

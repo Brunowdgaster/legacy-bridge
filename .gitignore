@@ -1,10 +1,11 @@
-saida/
-cobol/juros
 **/bin/
 **/obj/
-__pycache__/
 *.py[cod]
-pascal/bin_juros
-pascal/bin_sonda
+__pycache__/
+build/
+cobol/juros
 pascal/*.o
 pascal/*.ppu
+pascal/bin_juros
+pascal/bin_sonda
+saida/

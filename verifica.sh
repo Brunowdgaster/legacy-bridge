@@ -372,6 +372,96 @@ if [ -s saida/cobol.dat ]; then
 fi
 
 # ---------------------------------------------------------------------------
+secao 'bc/ — precisão arbitrária, e nenhum modo de arredondamento para herdar'
+
+# O bc entra como o quinto modelo aritmetico do projeto, e o unico com
+# `scale` explicito e precisao arbitraria.
+#
+# O que o torna interessante aqui nao e a precisao: e a AUSENCIA. O bc nao tem
+# `round()`, nao tem modo de arredondamento, nao tem nada para escolher errado
+# sem perceber. A divisao trunca em direcao a zero -- medido, `-7/2` da `-3` --
+# e so.
+#
+# O COBOL traz `ROUNDED` (meio para longe de zero) de berco; o C# traz
+# `Math.Round` (meio para o PAR) de berco, e essa diferenca e a primeira coisa
+# que quebra numa migracao de COBOL para .NET. No bc a regra e sete linhas que
+# alguem escreveu de proposito.
+#
+# E o bc nao tem STRING: `x = "abc"` responde `syntax error`. Por isso o shell
+# recorta o registro e o bc calcula -- que e como o bc aparece em scripts de
+# producao ha quarenta anos, e nao um contorno.
+if ! tem bc; then
+    pula 'bc ausente: sudo apt-get install bc'
+elif [ ! -s saida/cobol.dat ]; then
+    pula 'sem o relatório do COBOL não há o que comparar'
+else
+    if ./bc/juros.sh dados/contas.dat > saida/bc.dat 2>build/bc.err; then
+        passa 'o bc processa o arquivo inteiro'
+    else
+        falha 'o bc falhou'
+        head -4 build/bc.err | sed 's/^/        /'
+    fi
+
+    if [ -s saida/bc.dat ]; then
+        if cmp -s saida/cobol.dat saida/bc.dat; then
+            passa 'bc == COBOL, byte a byte'
+        else
+            falha 'bc e COBOL divergem'
+            diff saida/cobol.dat saida/bc.dat | head -6 | sed 's/^/        /'
+        fi
+
+        larg=$(awk '{print length}' saida/bc.dat | sort -u | tr '\n' ' ')
+        if [ "$(printf '%s' "$larg" | tr -d ' ')" = "52" ]; then
+            passa 'todo registro do bc tem 52 caracteres'
+        else
+            falha "larguras na saída do bc: $larg"
+        fi
+    fi
+
+    # AS DUAS MUTACOES. Sem elas, o verde acima e compativel com "o bc acertou
+    # por acaso", e a afirmacao de que a regra PRECISA ser escrita a mao nao se
+    # sustenta.
+    #
+    # Elas nao sao a mesma prova em dobro -- cada uma responde uma pergunta
+    # diferente, e isso ficou claro depois que a primeira versao deste passo
+    # provou a afirmacao errada: eu mutei a truncagem e esperava que quebrasse
+    # a conta de EMPATE, mas truncar difere de arredondar em qualquer fracao a
+    # partir de meio, e quebrou seis contas. A guarda me pegou.
+    #
+    #   trunca  -> "nao arredondar nao passa": o erro mais facil em bc, ja que
+    #              a divisao parece arredondar sozinha. Quebra MUITAS contas.
+    #   par     -> "o MODO importa": acerta tudo em que a fracao nao e
+    #              exatamente meio, e erra SO no empate. E o padrao do C#.
+    if [ ! -r bc/arred_trunca.bc ] || [ ! -r bc/arred_par.bc ]; then
+        falha 'faltam as variantes de arredondamento — o passo não provaria nada'
+    else
+        ./bc/juros.sh dados/contas.dat bc/arred_trunca.bc > build/bc_trunca.dat 2>/dev/null
+        n=$(diff saida/cobol.dat build/bc_trunca.dat 2>/dev/null | grep -c '^<')
+        if [ "$n" -ge 2 ]; then
+            passa "truncar em vez de arredondar quebra $n contas"
+        else
+            falha "truncar quebrou só $n conta(s) — esperava várias"
+        fi
+
+        ./bc/juros.sh dados/contas.dat bc/arred_par.bc > build/bc_par.dat 2>/dev/null
+        quais=$(diff saida/cobol.dat build/bc_par.dat 2>/dev/null \
+                | grep '^<' | cut -c3-10 | sort -u | tr '\n' ' ')
+        quais="${quais% }"
+        if [ "$quais" = "00000003" ]; then
+            passa 'meio-para-o-PAR (o padrão do C#) erra SÓ na conta 00000003'
+            echo '        e e o caso que o FORMATO.md declara como meio centavo exato:'
+            echo '        os juros caem de 0,01 para 0,00 porque zero e par.'
+            echo '        Um conjunto de dados sem empate nao notaria a diferenca --'
+            echo '        que e exatamente como essa migracao quebra em producao.'
+        elif [ -z "$quais" ]; then
+            falha 'meio-para-o-PAR concordou com o COBOL — o caso de empate não está sendo exercido'
+        else
+            falha "meio-para-o-PAR errou em contas inesperadas: $quais"
+            echo '        A conta 00000003 deveria ser a única: é o empate declarado.'
+        fi
+    fi
+fi
+# ---------------------------------------------------------------------------
 secao 'rexx/ — a linguagem de script do mainframe, e o decimal que ela traz de berço'
 
 if ! tem rexx; then

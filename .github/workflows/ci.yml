@@ -67,6 +67,19 @@ jobs:
           sudo -n -u postgres psql -tAc 'SELECT version()'
           sqlite3 --version
 
+      - name: bc (a calculadora de precisao arbitraria)
+        # O `bc` costuma vir na imagem, mas "costuma" nao e garantia, e a
+        # suite em modo exigente trata ausencia como FALHA. Instalar
+        # explicitamente custa segundos e remove a duvida.
+        #
+        # Sem `-qq`: foi ele que escondeu, no p08, o apt abortando por um nome
+        # de pacote errado.
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get install -y bc
+          bc --version | head -1
+
       - name: a suite, em modo exigente
         # P13_EXIGE=1 transforma "pulado" em FALHA: no CI, uma implementacao
         # ausente significa que a equivalencia nao foi provada.

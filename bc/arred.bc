@@ -1,0 +1,27 @@
+/* arred.bc -- meio-para-longe-de-zero, a regra que o FORMATO.md fixa.
+ *
+ * O bc nao tem funcao de arredondamento. Nao ha `round()`, nao ha modo para
+ * escolher, nao ha padrao da linguagem para herdar sem perceber. A divisao
+ * trunca em direcao a zero -- medido: `-7/2` da `-3` -- e e tudo.
+ *
+ * Isso faz do bc o caso mais honesto do projeto: aqui a regra de
+ * arredondamento e CODIGO VISIVEL, e nao uma escolha que a linguagem fez no
+ * lugar de quem escreveu.
+ *
+ * O `ROUNDED` do COBOL e meio-para-longe-de-zero por padrao. O `Math.Round`
+ * do C# e meio-para-o-PAR por padrao, e essa diferenca e a primeira coisa que
+ * quebra numa migracao de COBOL para .NET.
+ *
+ * Esta definicao esta num arquivo separado de proposito: a suite troca por
+ * uma das variantes de `bc/arred_*.bc` para PROVAR que a regra esta sendo
+ * exercida. Um teste que nunca viu a regra errada nao demonstrou que a
+ * distingue.
+ */
+define arred(x) {
+    auto s, r
+    s = scale
+    scale = 0
+    if (x >= 0) r = (x + 0.5) / 1 else r = (x - 0.5) / 1
+    scale = s
+    return (r)
+}
