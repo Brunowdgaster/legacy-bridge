@@ -1,4 +1,76 @@
 # legacy-bridge — o lote em COBOL e o migrado, byte a byte
+
+<!-- APRESENTACAO: gerado por p12-toolbelt/lua/apresenta.lua -->
+
+## Sobre este repositório
+
+Este é **um de catorze repositórios** de um portfólio cuja finalidade é demonstrar
+domínio do **maior número possível de linguagens de programação** — hoje
+**102 linguagens distintas**, e cada uma **verificada por execução**, não
+por aparecer numa lista.
+
+O que isso quer dizer, concretamente: nenhuma linguagem entra na contagem
+por ter um arquivo no repositório. Ela entra quando existe uma suíte que a
+**roda** e compara o resultado com uma referência independente — e quando
+essa suíte passa na integração contínua, numa máquina limpa. São
+**121 de 132** itens feitos no conjunto.
+
+O índice — o plano dos catorze projetos, o ambiente completo e a contagem
+auditável — está em
+**[poliglota](https://github.com/Brunowdgaster/poliglota)**.
+
+### As oito linguagens deste projeto
+
+- **Algol 68**
+- **C#**
+- **COBOL**
+- **Object Pascal**
+- **REXX**
+- **SQL**
+- **VB.NET**
+- **bc**
+
+O plano deste projeto previa **onze**, e **oito** estão feitas. O que falta
+está nomeado no `ROADMAP.md` do índice, com o motivo — e o motivo nunca
+é *"depois eu vejo"*: é hardware que não existe aqui, conta paga, ou
+permissão que o ambiente nega.
+
+### As ferramentas usadas, e por quê
+
+A ponte com o legado, e as ferramentas são **as linguagens que ainda rodam
+folha de pagamento no mundo real**: `gnucobol` compila COBOL, `regina-rexx`
+dá REXX, `fp-compiler` dá Pascal, `algol68g` dá **Algol 68** — o ancestral de
+quase tudo — e o `.NET` (ação oficial) representa o lado migrado.
+`postgresql` e `sqlite3` guardam os dados dos dois lados.
+
+Nenhuma dessas escolhas é nostalgia: o ponto é que migração de legado se
+verifica comparando **saída**, e para comparar saída é preciso o sistema
+antigo **rodando**.
+
+Toda ferramenta instalada para este portfólio está registrada no
+**[AMBIENTE.md](https://github.com/Brunowdgaster/poliglota/blob/main/AMBIENTE.md)**
+do índice — com versão, tamanho em disco, **o comando que a desinstala**
+e o motivo de ela existir. **Nada foi pago**: a regra declarada do
+portfólio é usar apenas o que é gratuito e sem cadastro.
+
+### Como foi desenvolvido
+
+O lote em COBOL e o lote migrado produzem o **mesmo arquivo**, byte a byte.
+É a única forma honesta de dizer que uma migração está correta — "revisamos o
+código" não é verificação.
+
+O repositório carrega uma correção minha registrada: eu havia **comitado o
+`.Random.seed`** do R, um artefato que muda a cada execução e deixava o
+repositório sujo a toda rodada, escondendo mudança de verdade. Está
+`gitignore`d e removido do índice, com a causa escrita.
+
+O método é o mesmo nos catorze repositórios: **a afirmação
+vem sempre com o comando que a verifica**. Quando uma ferramenta falta, a
+suíte diz `pulado` em vez de passar em silêncio — e a variável de
+ambiente **`P13_EXIGE=1`** transforma pulo em falha, que é o modo que a
+integração contínua usa. *Verde porque a ferramenta faltou* não é verde.
+
+<!-- FIM APRESENTACAO -->
 
 Um lote bancário em **COBOL**, com arquivos de largura fixa, migrado para
 **C#** e **VB.NET** — e a equivalência provada por `cmp`, não por confiança.
