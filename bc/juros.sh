@@ -59,6 +59,24 @@ arredondamento="${2:-$(dirname "$0")/arred.bc}"
 # cabem -- mas depender de caber e o tipo de suposicao que este projeto evita.
 export BC_LINE_LENGTH=0
 
+# Os temporarios vao para onde `mktemp` mandar, e sao removidos por `trap` --
+# inclusive quando o script sai por erro.
+#
+# A primeira versao escrevia em `/tmp_bc_saida.$$`, que NAO e `/tmp`: e um
+# arquivo chamado `tmp_bc_saida.NNN` na RAIZ do sistema. No WSL desta maquina
+# o shell roda como root, o arquivo era criado sem reclamar, e tudo passava.
+#
+# Na CI o usuario nao e root: a criacao falhou, o `bc` nunca rodou, e o
+# sintoma que apareceu no log foi
+# `printf: write error: Broken pipe` -- o lado de escrita do pipe descobrindo
+# que ninguem estava lendo. A mensagem nao falava de permissao em lugar nenhum.
+#
+# Rodar como root esconde defeitos de permissao, e este ficou escondido
+# exatamente ate sair da minha maquina.
+BC_OUT="$(mktemp)"
+BC_ERR="$(mktemp)"
+trap 'rm -f "$BC_OUT" "$BC_ERR"' EXIT
+
 # O programa do bc e montado uma vez e rodado uma vez. Chamar o bc por conta
 # funcionaria, mas esconderia que ele e um interpretador e nao um comando de
 # uma expressao so.
@@ -115,13 +133,13 @@ PRELUDIO
         printf 't = tarifa(%d, %d)\n' "$saldo_cent" "$t"
         printf 'j\nt\n%d + j - t\n' "$saldo_cent"
     done < "$arquivo"
-} | bc > /tmp_bc_saida.$$ 2>/tmp_bc_erro.$$ || {
-    echo "o bc falhou:" >&2; cat /tmp_bc_erro.$$ >&2; rm -f /tmp_bc_saida.$$ /tmp_bc_erro.$$; exit 1
+} | bc > "$BC_OUT" 2> "$BC_ERR" || {
+    echo "o bc falhou:" >&2; cat "$BC_ERR" >&2; exit 1
 }
 
-if [ -s /tmp_bc_erro.$$ ]; then
-    echo "o bc reclamou:" >&2; cat /tmp_bc_erro.$$ >&2
-    rm -f /tmp_bc_saida.$$ /tmp_bc_erro.$$; exit 1
+if [ -s "$BC_ERR" ]; then
+    echo "o bc reclamou:" >&2; cat "$BC_ERR" >&2
+    exit 1
 fi
 
 # Formata: o bc devolve inteiros com sinal; o registro quer sinal SEPARADO a
@@ -132,7 +150,7 @@ formata() {  # $1 = valor com sinal, $2 = largura dos digitos
     printf '%s%0*d' "$s" "$w" "$v"
 }
 
-exec 3</tmp_bc_saida.$$
+exec 3< "$BC_OUT"
 while IFS= read -r linha; do
     [ -n "$linha" ] || continue
     read -r juros <&3 || break
@@ -151,4 +169,3 @@ while IFS= read -r linha; do
         "$(formata "$novo" 12)"
 done < "$arquivo"
 exec 3<&-
-rm -f /tmp_bc_saida.$$ /tmp_bc_erro.$$

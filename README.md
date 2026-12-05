@@ -385,6 +385,29 @@ exige a outra mutação, a do meio-para-o-par.
 > vez de só exigir que alguma quebrasse. Uma asserção vaga teria passado verde
 > com a explicação errada dentro.
 
+### E rodar como root escondeu um defeito de permissão até a CI
+
+A primeira versão escrevia os temporários em `/tmp_bc_saida.$$` — que **não é
+`/tmp`**: é um arquivo chamado `tmp_bc_saida.NNN` na **raiz do sistema**.
+
+No WSL desta máquina o shell roda como root. O arquivo era criado sem
+reclamar, a suíte passava, e eu não tinha como notar.
+
+Na CI o usuário não é root. A criação falhou, o `bc` nunca rodou, e o sintoma
+no log foi:
+
+```
+./bc/juros.sh: line 114: printf: write error: Broken pipe
+```
+
+O lado de escrita do pipe descobrindo que ninguém estava lendo. **A mensagem
+não fala de permissão em lugar nenhum** — e o passo reportou *"o bc falhou"*
+quando o `bc` nunca tinha sido chamado.
+
+> Rodar como root esconde defeitos de permissão, e este ficou escondido
+> exatamente até sair da minha máquina. A correção usa `mktemp` com `trap` na
+> saída, que também limpa quando o script morre por erro.
+
 ### E o `bc` não tem string — o shell recorta, o `bc` calcula
 
 `x = "abc"` responde `syntax error`. O `bc` não sabe recortar um registro de
