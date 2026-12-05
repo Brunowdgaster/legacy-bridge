@@ -16,6 +16,16 @@ set -uo pipefail
 
 cd "$(dirname "$0")"
 
+# `build/` guarda saidas intermediarias e e ignorado pelo git. Criar aqui, e
+# nao em cada secao que usa, porque a CI falhou justamente por isso: na
+# minha maquina o diretorio ja existia de trabalho anterior, e eu nao vi que
+# a suite dependia dele existir.
+#
+# Um `>build/arquivo` com o diretorio ausente nao avisa que o problema e o
+# diretorio: diz `No such file or directory` e o passo falha como se a
+# ferramenta tivesse errado.
+mkdir -p build
+
 OK=0
 FALHOU=0
 PULADO=0
