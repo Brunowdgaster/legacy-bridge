@@ -1,0 +1,249 @@
+COMMENT
+  juros.a68 -- o mesmo lote bancario em Algol 68, sem tipo decimal nenhum.
+
+  Le o arquivo de largura fixa na entrada padrao e escreve o de 52 colunas na
+  saida padrao. O invologo `algol68/juros.sh` faz o redirecionamento, para
+  manter a mesma interface `(entrada, saida)` das outras implementacoes.
+
+  -- A pergunta que esta linguagem responde, e nenhuma outra aqui responde
+
+  Algol 68 (1968) e o avo das linguagens estruturadas, e nao tem tipo decimal.
+  Nao tem `PACKED-DECIMAL` como o COBOL, nao tem `DECIMAL` como o SQL, nao tem
+  `decimal` como o C-sharp, nao tem escala arbitraria como o `bc`. Tem `INT` e
+  `REAL` -- inteiro binario e ponto flutuante binario.
+
+  Isso faz dela o caso puro da licao central deste projeto: **dinheiro em
+  ponto flutuante binario esta errado**, e sem um tipo decimal a unica saida
+  correta e fazer tudo em CENTAVOS, com inteiros.
+
+  O projeto ja mostra isso com `saida/double.dat` e `saida/pascal_double.dat`,
+  que divergem de proposito. Aqui a restricao nao e uma escolha para
+  demonstrar o erro: e a unica aritmetica que a linguagem tem.
+
+  -- Os tres fatos medidos que decidiram o codigo
+
+      max int     = 9223372036854775807   (64 bits)
+      -7 OVER 2   = -3                    (trunca PARA ZERO)
+      -7 MOD 2    =  1                    (sempre NAO-NEGATIVO)
+
+  O `max int` importa porque o produto `saldo_cent * taxa` chega a
+  10^12 * 9999 = 9,999 * 10^15, e o arredondamento duplica isso: ~2 * 10^16.
+  Cabe com tres ordens de grandeza de sobra, e isso esta CONFERIDO no codigo
+  em vez de suposto.
+
+  O `OVER` truncar para zero e o que permite escrever o arredondamento
+  meio-para-longe-de-zero como uma unica expressao inteira. O `MOD` ser
+  nao-negativo e a armadilha: ele NAO serve para descobrir o sinal de um
+  resto, e aqui nao e usado.
+
+  -- O `whole` nao preenche com zeros
+
+  A transput do Algol 68 tem `whole`, `fixed` e `float`. Medido:
+
+      whole(42, 8)   = [     +42]      sinal forcado, preenchido com ESPACO
+      whole(42, -8)  = [      42]      sem sinal, preenchido com ESPACO
+
+  Nenhum dos dois serve para um formato de largura fixa com zeros a esquerda,
+  que e exatamente o que um arquivo COBOL e. Entao `zeros` e `com sinal`
+  abaixo constroem o campo a mao -- e isso nao e falta da linguagem: e o
+  mesmo trabalho que o `PICTURE 9(10)V99` do COBOL declara de uma vez.
+COMMENT
+
+COMMENT
+  O ACHADO: um comentario em Algol 68 nao pode citar os delimitadores dele
+
+  A linguagem tem duas formas de comentario, e o Algol 68 Genie reconhece as
+  duas DENTRO de qualquer uma delas -- sem escape. A consequencia, num projeto
+  sobre migracao de COBOL para .NET, e que o texto nao pode citar as palavras
+  que precisa.
+
+  Levei tres tentativas, com tres sintomas que todos apontaram para o lugar
+  errado:
+
+  1. A forma breve e o par C-O ... C-O, e ele casa como PREFIXO. A palavra
+     C-O-B-O-L fecha o comentario na terceira letra, e o resto do paragrafo
+     passa a ser codigo. O erro acusou a linha 64, que comeca com "Como" --
+     outra palavra em C-O, a primeira que o compilador tentou ler como codigo
+     depois do fechamento acidental duas linhas antes:
+
+         a68g: 1: unworthy character
+
+  2. Trocado para a forma longa, C-O-M-M-E-N-T, o arquivo falhou na linha que
+     dizia "o C-cerquilha faria meio-para-o-par". A cerquilha e a TERCEIRA
+     forma de comentario, reconhecida dentro da longa:
+
+         a68g: 1: unterminated comment
+
+  3. Removidas as cerquilhas, falhou de novo -- porque esta propria nota
+     citava as palavras C-O-M-M-E-N-T e C-O-B-O-L para explicar o problema, e
+     a citacao fechou o comentario que a continha:
+
+         a68g: syntax error: tag "COBOL" has not been declared properly
+         a68g: syntax error: tag "T" has not been declared properly
+
+     O `tag "T"` e o fim de "C-O-M-M-E-N-T" sobrando como identificador.
+
+  Nenhum dos tres sintomas menciona comentario ou delimitador. E a terceira
+  tentativa e o fato mais seco: NAO EXISTE forma de escrever "C-O-B-O-L" nem
+  "C-O-M-M-E-N-T" num comentario deste arquivo. Por isso todos aparecem com
+  hifens -- inclusive aqui.
+COMMENT
+BEGIN
+  INT base taxa = 10000;        COMMENT pontos-base COMMENT
+  INT meses = 12;
+  INT divisor juros = base taxa * meses;
+
+  COMMENT ---------------------------------------------------------------- numeros
+
+    arred meio longe de zero: round(n / d) com o meio indo para LONGE de
+    zero, que e o `ROUNDED` do COBOL.
+
+        |n|/d + 1/2  =  (2|n| + d) / 2d
+
+    Como os dois lados ficam positivos, o truncamento do `OVER` coincide com
+    o piso, e a expressao vale exatamente o arredondamento desejado. O sinal
+    e reposto depois.
+
+    O C-sharp faria meio-para-o-PAR aqui, e daria outro resultado -- e e a
+    primeira coisa que quebra numa migracao de COBOL. Ver o FORMATO.md.
+  COMMENT
+  PROC arred div = (INT n, INT d) INT:
+    BEGIN
+      INT an = ABS n, s = IF n < 0 THEN -1 ELSE 1 FI;
+      COMMENT A conferencia de estouro e explicita porque a linguagem nao a faz:
+         sem tipo decimal e sem aritmetica verificada, um estouro aqui daria
+         um numero errado em silencio -- e o arquivo de saida continuaria com
+         52 colunas, parecendo correto. COMMENT
+      IF an > (max int - d) OVER 2
+      THEN print((new line, "estouro no arredondamento", new line)); stop
+      FI;
+      s * ((an * 2 + d) OVER (d * 2))
+    END;
+
+  PROC juros de = (INT saldo cent, INT taxa) INT:
+    BEGIN
+      COMMENT
+        IF aninhado, e nao `saldo /= 0 AND taxa > max int OVER saldo`.
+
+        O ACHADO: em Algol 68 o AND e um OPERADOR, nao uma estrutura de
+        controle, e NAO faz curto-circuito. Os dois lados sao avaliados
+        sempre, entao a guarda `saldo /= 0` nao protege a divisao do outro
+        lado. Medido, com saldo zero:
+
+            a68g: runtime error: attempt at INT division by zero
+
+        O sintoma acusou a linha da guarda -- a linha escrita exatamente para
+        impedir aquilo.
+
+        O a68g aceita `ANDTH` e `ANDF`, que curto-circuitam, mas avisa
+        "and-function is an extension": nao sao Algol 68 padrao. Como este
+        projeto compara linguagens pelo que elas SAO, a saida e o aninhamento,
+        que e padrao.
+
+        Em C, Java ou Python a versao com `&&` funcionaria. E a mesma classe
+        de erro que uma migracao encontra: a construcao existe nas duas
+        linguagens, com a mesma aparencia, e semantica diferente.
+      COMMENT
+      IF ABS saldo cent /= 0
+      THEN
+        IF ABS taxa > max int OVER ABS saldo cent
+        THEN print((new line, "estouro no produto", new line)); stop
+        FI
+      FI;
+      arred div(saldo cent * taxa, divisor juros)
+    END;
+
+  COMMENT A tarifa segue o FORMATO.md, e nunca e negativa -- a coluna de saida tem
+     `PICTURE 9(6)V99`, sem sinal. Para `I` o minimo de 200 ja garante isso
+     mesmo com saldo negativo. COMMENT
+  COMMENT Uma cadeia IF/ELIF e nao um CASE: o `CASE` do Algol 68 opera sobre INT,
+     e nao sobre CHAR. Escrever `CASE tipo IN ... ESAC` com um CHAR nao
+     compila. COMMENT
+  PROC tarifa de = (INT saldo cent, CHAR tipo) INT:
+      IF tipo = "C" THEN
+        IF saldo cent < 100000 THEN 1500 ELSE 500 FI
+      ELIF tipo = "P" THEN
+        0
+      ELIF tipo = "I" THEN
+        BEGIN
+          INT t = arred div(saldo cent, 1000);
+          IF t < 200 THEN 200 ELIF t > 5000 THEN 5000 ELSE t FI
+        END
+      ELSE
+        print((new line, "tipo desconhecido: ", tipo, new line)); stop
+      FI;
+
+  COMMENT ------------------------------------------------------------------ texto
+
+    `ABS c - ABS "0"` e a conversao de digito em Algol 68: `ABS` sobre um
+    CHAR da o codigo. Fazer isto a mao, em vez de pedir uma conversao de
+    STRING para INT, e deliberado -- uma conversao generica aceitaria sinal e
+    espaco, e um campo de largura fixa com lixo passaria como numero.
+  COMMENT
+  PROC para int = (STRING s) INT:
+    BEGIN
+      INT acc := 0;
+      FOR i FROM LWB s TO UPB s DO
+        CHAR c = s[i];
+        IF c < "0" OR c > "9"
+        THEN print((new line, "digito invalido: [", c, "]", new line)); stop
+        FI;
+        acc := acc * 10 + (ABS c - ABS "0")
+      OD;
+      acc
+    END;
+
+  COMMENT Preenchimento com zeros a esquerda, que o `whole` nao faz. COMMENT
+  PROC zeros = (INT valor, INT largura) STRING:
+    BEGIN
+      STRING d := whole(ABS valor, 0);
+      STRING fora := "";
+      IF UPB d > largura
+      THEN print((new line, "campo nao cabe: ", d, new line)); stop
+      FI;
+      TO largura - UPB d DO fora +:= "0" OD;
+      fora + d
+    END;
+
+  PROC com sinal = (INT valor, INT largura) STRING:
+    (IF valor < 0 THEN "-" ELSE "+" FI) + zeros(valor, largura);
+
+  COMMENT ------------------------------------------------------------------ laco
+
+    O `on logical file end` com salto e o idioma do Algol 68 Genie para fim
+    de arquivo: o fim nao e um valor de retorno nem uma excecao, e um EVENTO
+    com rotina associada.
+  COMMENT
+  INT lidas := 0;
+  on logical file end(stand in, (REF FILE f) BOOL: (GOTO fim; TRUE));
+  DO
+    STRING linha;
+    get(stand in, (linha, new line));
+    IF UPB linha = 0 THEN GOTO fim FI;
+    IF UPB linha /= 26
+    THEN
+      print((new line, "linha com largura ", whole(UPB linha, 0),
+             ", esperava 26", new line)); stop
+    FI;
+
+    STRING conta = linha[1:8];
+    CHAR sinal = linha[9];
+    INT saldo abs = para int(linha[10:21]);
+    INT taxa = para int(linha[22:25]);
+    CHAR tipo = linha[26];
+
+    IF sinal /= "+" AND sinal /= "-"
+    THEN print((new line, "sinal invalido: [", sinal, "]", new line)); stop
+    FI;
+
+    INT saldo cent = IF sinal = "-" THEN -saldo abs ELSE saldo abs FI;
+    INT juros = juros de(saldo cent, taxa);
+    INT tarifa = tarifa de(saldo cent, tipo);
+    INT novo = saldo cent + juros - tarifa;
+
+    print((conta, com sinal(saldo cent, 12), com sinal(juros, 9),
+           zeros(tarifa, 8), com sinal(novo, 12), new line));
+    lidas +:= 1
+  OD;
+  fim: SKIP
+END

@@ -18,6 +18,11 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq gnucobol
+          # Algol 68 Genie: a linguagem SEM tipo decimal, que no lote faz tudo em
+          # centavos com INT. `--no-install-recommends` por padrao desde o caso do
+          # emacs-nox, que arrastava o Postfix e travava num dialogo interativo.
+          sudo apt-get install -y --no-install-recommends algol68g
+          a68g --version | head -1
           # Falha ALTO se nao instalou: sem o COBOL nao ha especificacao
           # contra a qual comparar, e a suite inteira perde o sentido.
           cobc --version | head -1

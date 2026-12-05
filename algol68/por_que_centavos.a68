@@ -1,0 +1,80 @@
+COMMENT
+  por_que_centavos.a68 -- por que o lote e feito em INT, medido.
+
+      a68g algol68/por_que_centavos.a68
+
+  Algol 68 nao tem tipo decimal. Tem INT e REAL -- inteiro binario e ponto
+  flutuante binario. O lote inteiro (juros.a68) e feito em CENTAVOS com INT, e
+  este arquivo mostra por que, com numeros em vez de afirmacao.
+
+  -- E o que ele mostra NAO e o que eu esperava
+
+  Minha primeira ideia foi escrever uma variante do lote em REAL e exigir que
+  ela divergisse da referencia, como o projeto ja faz com saida/double.dat.
+
+  Ela NAO divergiu. Nem no corpus de 15 contas, nem em entradas feitas a mao
+  para estourar a mantissa, nem nos casos de meio exato.
+
+  E nao foi acaso: e impossivel, por duas razoes independentes que se
+  demonstram.
+
+  -- Razao 1: o formato de saida impede a perda de precisao
+
+  O campo de juros e `S9(7)V99` -- nove digitos. Entao
+
+      |juros| <= 999 999 999 centavos
+
+  e, como juros = arredonda(saldo * taxa / 120000),
+
+      saldo * taxa <= ~1,2 * 10^14
+
+  Um REAL de 64 bits tem 53 bits de mantissa, e 2^53 = 9,007 * 10^15 -- setenta
+  e cinco vezes maior. Qualquer entrada cujo produto estourasse a mantissa
+  produziria um juros que NAO CABE no registro de saida, e o lote a recusaria
+  antes de calcular. Medido: a sonda com saldo e taxa maximos para em
+  "campo nao cabe: 83325000000".
+
+  -- Razao 2: o ROUND do Algol 68 ja e a regra do COBOL
+
+  Medido com os quatro casos de meio exato (0,5 / -0,5 / 1,5 / 2,5):
+
+      ROUND  ->  1, -1, 2, 3
+
+  E meio para LONGE de zero, igual ao `ROUNDED` do COBOL. O C-sharp, com
+  meio-para-o-par, daria 0, 0, 2, 2 -- e e por isso que a migracao para .NET
+  precisa de AwayFromZero explicito, como o FORMATO.md registra.
+
+  Entao a variante em REAL teria sido um verde vazio: um teste que passa sem
+  poder falhar. Foi removida.
+
+  -- O erro de ponto flutuante EXISTE. Ele so nao chega a este calculo.
+
+  O que segue e a medicao que justifica os centavos, e ela e mais incomoda que
+  uma divergencia no arquivo de saida.
+COMMENT
+
+BEGIN
+  print(("soma de 0,01 cem vezes, em REAL:", new line));
+
+  REAL acc := 0.0;
+  TO 100 DO acc +:= 0.01 OD;
+
+  COMMENT
+    Dezessete digitos depois da virgula, que e mais do que um REAL de 64 bits
+    distingue -- e o valor IMPRIME como exato.
+  COMMENT
+  print(("  impresso:  ", fixed(acc, 0, 17), new line));
+  print(("  acc = 1,0? ", (acc = 1.0 | "sim" | "NAO"), new line));
+  print(("  diferenca: ", float(acc - 1.0, 12, 3, 2), new line));
+
+  print((new line, "o mesmo em centavos, em INT:", new line));
+  INT c := 0;
+  TO 100 DO c +:= 1 OD;
+  print(("  c = 100?   ", (c = 100 | "sim" | "nao"), new line));
+
+  print((new line, "A licao: o erro nao aparece na IMPRESSAO.", new line));
+  print(("Um relatorio formatado com duas casas mostraria 1,00 e estaria", new line));
+  print(("errado, e nenhuma inspecao visual do arquivo o pegaria. O que", new line));
+  print(("pega e a COMPARACAO -- que e por isso que a suite deste projeto", new line));
+  print(("usa `cmp` byte a byte, e nao leitura.", new line))
+END

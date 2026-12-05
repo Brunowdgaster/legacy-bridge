@@ -343,6 +343,52 @@ PY
 fi
 
 # ---------------------------------------------------------------------------
+secao 'algol68/ — a linguagem SEM tipo decimal, e a prova de que aqui não precisa'
+
+# Algol 68 (1968) nao tem tipo decimal: nem PACKED-DECIMAL, nem DECIMAL, nem
+# escala arbitraria. Tem INT e REAL. Isso faz dela o caso puro da tese do
+# projeto -- e, de quebra, o lugar onde a tese ganhou um limite medido.
+if ! command -v a68g >/dev/null 2>&1; then
+    pula 'a68g ausente (sudo apt-get install --no-install-recommends algol68g)'
+else
+    if ./algol68/juros.sh dados/contas.dat saida/algol68.dat 2>build/a68.err; then
+        if cmp -s saida/cobol.dat saida/algol68.dat; then
+            passa 'o lote em Algol 68, em centavos com INT, é idêntico ao COBOL'
+        else
+            falha 'o Algol 68 divergiu do COBOL'
+            diff saida/cobol.dat saida/algol68.dat | head -6 | sed 's/^/        /'
+        fi
+    else
+        falha 'o a68g falhou'
+        head -8 build/a68.err | sed 's/^/        /'
+    fi
+
+    # NAO ha variante em REAL aqui, e a ausencia e deliberada.
+    #
+    # Eu escrevi uma, esperando que divergisse como saida/double.dat. Ela NAO
+    # divergiu -- nem no corpus, nem em entradas feitas para estourar a
+    # mantissa, nem nos casos de meio exato. E nao por acaso: e impossivel,
+    # por duas razoes que se demonstram (ver algol68/por_que_centavos.a68).
+    #
+    # Um teste que passa sem poder falhar e pior que teste nenhum, entao ela
+    # foi removida. O que ficou e a MEDICAO do erro de ponto flutuante onde
+    # ele de fato existe.
+    saida_pq=$(timeout 120 a68g algol68/por_que_centavos.a68 2>&1); ret=$?
+    if [ $ret -ne 0 ]; then
+        falha 'a demonstração dos centavos falhou'
+        printf '%s
+' "$saida_pq" | head -6 | sed 's/^/        /'
+    elif printf '%s' "$saida_pq" | grep -q 'acc = 1,0? NAO'       && printf '%s' "$saida_pq" | grep -q 'impresso:  1.00000000000000000'       && printf '%s' "$saida_pq" | grep -q 'c = 100?   sim'; then
+        printf '%s
+' "$saida_pq" | grep -E 'impresso|acc = |diferenca|c = '             | sed 's/^/        /'
+        passa 'somar 0,01 cem vezes IMPRIME 1,00 e não É 1,0; em centavos é exato'
+    else
+        falha 'a demonstração não mostrou o que afirma'
+        printf '%s
+' "$saida_pq" | head -8 | sed 's/^/        /'
+    fi
+fi
+
 secao 'as decisões que a regra fixou'
 
 # Cada uma destas confere um CASO DE BORDA no relatorio, e nao a media. Sao os
