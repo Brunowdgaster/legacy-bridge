@@ -9,3 +9,9 @@ pascal/*.ppu
 pascal/bin_juros
 pascal/bin_sonda
 saida/
+
+# O .Random.seed e o estado do gerador aleatorio do R, binario, reescrito a
+# cada execucao que use RNG. EU O COMMITEI por engano em c46f950 (o commit do
+# Algol 68), e desde entao o repositorio tinha modificacao fantasma depois de
+# cada rodada da suite.
+.Random.seed
