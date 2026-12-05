@@ -17,11 +17,11 @@ jobs:
       - name: GnuCOBOL
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq gnucobol
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y -qq gnucobol < /dev/null
           # Algol 68 Genie: a linguagem SEM tipo decimal, que no lote faz tudo em
           # centavos com INT. `--no-install-recommends` por padrao desde o caso do
           # emacs-nox, que arrastava o Postfix e travava num dialogo interativo.
-          sudo apt-get install -y --no-install-recommends algol68g
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends algol68g < /dev/null
           a68g --version | head -1
           # Falha ALTO se nao instalou: sem o COBOL nao ha especificacao
           # contra a qual comparar, e a suite inteira perde o sentido.
@@ -33,7 +33,7 @@ jobs:
 
       - name: Regina REXX (a linguagem de script do mainframe)
         run: |
-          sudo apt-get install -y -qq regina-rexx
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y -qq regina-rexx < /dev/null
           # Falha ALTO se nao instalou. E a versao importa: a suite roda uma
           # PROVA DE MUTACAO que gera a mesma implementacao com o
           # `numeric digits` padrao e EXIGE que ela falhe. Se um dia o padrao
@@ -44,7 +44,7 @@ jobs:
 
       - name: Free Pascal (o cliente desktop)
         run: |
-          sudo apt-get install -y -qq fp-compiler
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y -qq fp-compiler < /dev/null
           # Falha ALTO se nao instalou: a suite em modo exigente trata
           # ausencia como defeito do ambiente, e e melhor falhar aqui com o
           # nome do pacote do que la com "fpc ausente".
@@ -63,7 +63,7 @@ jobs:
         # -- que foi exatamente o que aconteceu, e e o comportamento certo: a
         # suite nao passou verde tendo verificado menos do que promete.
         run: |
-          sudo apt-get install -y -qq postgresql postgresql-client sqlite3
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y -qq postgresql postgresql-client sqlite3 < /dev/null
           sudo service postgresql start
           for _ in $(seq 1 30); do
             sudo -n -u postgres psql -tAc 'SELECT 1' >/dev/null 2>&1 && break
@@ -82,7 +82,7 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get install -y bc
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y bc < /dev/null
           bc --version | head -1
 
       - name: a suite, em modo exigente
