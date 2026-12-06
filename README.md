@@ -4,10 +4,34 @@
 
 ## Sobre este repositório — **P13 de 14**
 
-Este é o **projeto P13 — `legacy-bridge`**, o décimo terceiro de **catorze** repositórios de um
-portfólio cuja finalidade é demonstrar domínio do **maior número possível
-de linguagens de programação** — hoje **102 linguagens distintas**, e cada
+### O que este projeto faz
+
+**Programas de banco escritos nos anos 1970, e como trocá-los sem quebrar
+nada.**
+
+Bancos, folhas de pagamento e sistemas de governo ainda rodam, hoje, código
+escrito em **COBOL** décadas atrás. Ele funciona, ninguém mais quer mexer, e
+substituí-lo é arriscado por um motivo simples: **como provar que o programa
+novo faz exatamente o que o velho fazia?**
+
+"A gente revisou o código" não é prova.
+
+Aqui um processamento bancário em lote é escrito em COBOL — com os arquivos de
+largura fixa da época — e **reescrito em linguagens modernas**. A prova é que
+os dois produzem **o mesmo arquivo de saída, byte por byte**.
+
+O projeto também usa linguagens que foram padrão e hoje quase ninguém
+conhece, porque é exatamente com elas que o problema real aparece.
+
+### Por que ele existe
+
+Este é o **projeto P13 — `legacy-bridge`**, o décimo terceiro de **catorze projetos** de um portfólio
+cuja finalidade é demonstrar domínio do **maior número possível de
+linguagens de programação** — hoje **102 linguagens distintas**, e cada
 uma **verificada por execução**, não por aparecer numa lista.
+
+São catorze projetos em **quinze repositórios**: o décimo quinto é o **índice**, que guarda o
+plano, o ambiente e a contagem do conjunto — e não é um projeto.
 
 O que isso quer dizer, concretamente: nenhuma linguagem entra na contagem
 por ter um arquivo no repositório. Ela entra quando existe uma suíte que a
